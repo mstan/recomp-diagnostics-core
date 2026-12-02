@@ -279,8 +279,10 @@ struct DiagnosticSession::Impl {
   }
   fs::path path(unsigned id) const {
     return opt.root / ((opt.blob_segments ? "segment-" : "") + opt.stem + "-" +
-                       number(id, opt.digits) + ".replay");
+                       number(id, opt.digits) +
+                       (opt.blob_segments ? std::string(".replay") : opt.extension));
   }
+  bool checkpoint(const void *, std::size_t, const std::function<bool()> &);
   void close_blob(Bytes final) {
     if (!blob || !blob->frames) {
       blob.reset();
@@ -331,6 +333,15 @@ DiagnosticSession::Options DiagnosticSession::gb_profile(fs::path root,
   o.overflow = Overflow::StopRecording;
   return o;
 }
+DiagnosticSession::Options
+DiagnosticSession::streaming_profile(fs::path root, std::string stem) {
+  Options o;
+  o.root = std::move(root);
+  o.stem = std::move(stem);
+  o.queue_bytes = 16u * 1024u * 1024u;
+  o.overflow = Overflow::StopRecording;
+  return o;
+}
 DiagnosticSession::DiagnosticSession(Options o)
     : impl_(std::make_unique<Impl>(std::move(o))) {}
 DiagnosticSession::~DiagnosticSession() { shutdown(); }
@@ -364,7 +375,14 @@ bool DiagnosticSession::begin_segment(
   return p.evict(true);
 }
 bool DiagnosticSession::snapshot(const void *b, std::size_t n, char kind) {
-  auto &p = *impl_;
+  return impl_->checkpoint(b, n, [&] { return impl_->writer->snapshot(b, n, kind); });
+}
+bool DiagnosticSession::snapshot_raw(const void *b, std::size_t n) {
+  return impl_->checkpoint(b, n, [&] { return impl_->writer->snapshot_raw(b, n); });
+}
+bool DiagnosticSession::Impl::checkpoint(const void *, std::size_t n,
+                                         const std::function<bool()> &enqueue) {
+  auto &p = *this;
   if (!p.writer || !p.active || !p.open || p.history.empty())
     return false;
   if (n >= p.opt.queue_bytes / 2) {
@@ -374,7 +392,7 @@ bool DiagnosticSession::snapshot(const void *b, std::size_t n, char kind) {
   // Charge before eviction, then enqueue the checkpoint in file order.
   p.history.back().size += n;
   p.history_bytes += n;
-  if (!p.evict(true) || !p.accepted(p.writer->snapshot(b, n, kind))) {
+  if (!p.evict(true) || !p.accepted(enqueue())) {
     p.history.back().size -= n;
     p.history_bytes -= n;
     return false;
