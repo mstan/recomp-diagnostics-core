@@ -242,7 +242,13 @@ bool recomp_diag_session_report(RecompDiagSession *s, const void *state, size_t 
     }
     auto path = s->session->report(std::move(bytes), pixels, std::size_t(w) * h, w, h,
                                    text ? text : "");
-    return !path.empty() && (!out || copy_out(to_utf8(path), out, out_size));
+    auto text_path = to_utf8(path);
+#ifdef _WIN32
+    for (auto &c : text_path)
+      if (c == '\\')
+        c = '/';
+#endif
+    return !path.empty() && (!out || copy_out(text_path, out, out_size));
   });
 }
 
