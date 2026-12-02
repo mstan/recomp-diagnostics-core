@@ -33,10 +33,16 @@ public:
     bool blob_segments = false, recording = true;
     std::size_t blob_header_bytes = 0;
     std::string log_header;
+    // Streaming segment file suffix: <root>/<stem>-<number><extension>.
+    std::string extension = ".replay";
   };
   // Qualified format/lifecycle profiles; callers may reduce explicit budgets.
   static Options gba_profile(std::filesystem::path root, std::string stem);
   static Options gb_profile(std::filesystem::path root, std::string stem);
+  // Streaming Hashed64 text/checkpoint segments (the NES recorder): 600-frame
+  // segments, 360 retained, 256 MiB checkpoint budget, 16 MiB queue, and a
+  // full queue stops recording with its reason instead of recovering.
+  static Options streaming_profile(std::filesystem::path root, std::string stem);
   using Checkpoint = std::function<Bytes()>;
   using BlobCodec = std::function<Bytes(
       const Bytes &checkpoint, const Bytes &inputs, std::uint64_t epoch,
@@ -53,6 +59,9 @@ public:
                      const std::vector<Sidecar> &sidecars,
                      const std::vector<Sidecar> &inline_texts);
   bool snapshot(const void *, std::size_t, char kind);
+  // The segment's one initial checkpoint as the whole <segment>.state file,
+  // without an S record (ReplayWriter::snapshot_raw); charged like snapshot.
+  bool snapshot_raw(const void *, std::size_t);
   bool line(const std::string &);
   bool frame(std::uint64_t, const Part *, unsigned);
   bool end();

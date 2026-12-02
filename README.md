@@ -58,6 +58,21 @@ content, and supports an exclusive, non-waiting admission-directory lifetime.
 
 ## Segmented trace byte profile
 
+`recomp_diagnostics/session_c.h` is the C interface to that session owner, for
+engines written in C. `recomp_diag_session_streaming_profile` is the streaming
+Hashed64 profile (600-frame text segments, 360 retained, 256 MiB checkpoint
+budget, 16 MiB queue, stop with the reason on overflow); the segment suffix is
+configurable (`extension`, default `.replay`). Sidecar destinations are
+suffixes of each segment's path; eviction removes a segment with its `.state`
+file and sidecars. `snapshot_raw` writes the segment's one checkpoint as the
+whole `.state` file without an `S` record. All paths and environment values
+are UTF-8 on every platform (`recomp_diag_prepare_folder`, `recomp_diag_getenv`).
+
+`recomp_diagnostics/json_command.h` is the JSON line-command layer engines put
+on the server's raw handler: request field readers, `{"id","cmd"}` parsing,
+`ok`/`err` replies, a command table and the `help` listing. Replies match the
+NES engine's existing protocol byte for byte.
+
 `recomp_diagnostics/trace_writer.h` supplies a single-producer byte-ring profile
 for complete opaque rows. Its default 4 MiB queue, 8192-byte row bound, four-byte
 per-row charge and release-after-copy policy preserve the qualified SNES trace
