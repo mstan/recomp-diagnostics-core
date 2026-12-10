@@ -245,6 +245,7 @@ extern "C" RecompReviewServer *recomp_review_create_from_env(const RecompReviewC
         auto endpoint=environment("RECOMP_REVIEW_ENDPOINT_FILE");if(endpoint.empty())return nullptr;
         if(!config||!config->engine||!config->status||!config->request_quit ||
            !one_of(config->prepare,{"in_process","at_launch","none"})||
+           (!std::strcmp(config->prepare,"in_process")&&!config->prepare_case)||
            !one_of(config->restart,{"reprepare","relaunch","relaunch_owner_play"}) ||
            (!std::strcmp(config->restart,"reprepare")&&(!config->prepare_case||std::strcmp(config->prepare,"in_process"))))
             throw std::runtime_error("invalid developer review configuration");
@@ -252,10 +253,13 @@ extern "C" RecompReviewServer *recomp_review_create_from_env(const RecompReviewC
         self->session=environment("RECOMP_REVIEW_SESSION");
         if(self->session.empty())throw std::runtime_error("review session identity is missing");
         self->build=config->build_json?config->build_json:"{}";
-        if(Reader(self->build).parse().kind!='{')throw std::runtime_error("build identity must be an object");
+        auto build=Reader(self->build).parse();
+        if(build.kind!='{')throw std::runtime_error("build identity must be an object");
+        for(auto &item:build.members)item.second.string();
         self->views=config->capture_views_json?config->capture_views_json:"[\"presented\"]";
         auto views=Reader(self->views).parse();if(views.kind!='['||views.items.empty())throw std::runtime_error("capture views must be an array");
-        for(auto &v:views.items)v.string();
+        bool presented=false;for(auto &v:views.items)if(v.string()=="presented")presented=true;
+        if(config->capture_png&&!presented)throw std::runtime_error("capture views must include presented composition");
         self->transport=diag_server_create(0);if(!self->transport)throw std::runtime_error("review bind failed");
         if(!diag_server_protocol(self->transport,262144,1048576,RecompReviewServer::malformed,self.get()) ||
            !diag_server_raw_handler(self->transport,RecompReviewServer::dispatch,self.get()))

@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <fstream>
 #include <thread>
-struct Example { bool quit=false,paused=true,prepared=false; uint64_t frame=0; };
+struct Example { bool quit=false,paused=true,prepared=false,scripted=false; uint64_t frame=0; };
 int main() {
     Example e;
     RecompReviewConfig c{};
@@ -12,14 +12,14 @@ int main() {
     c.prepare="in_process";c.restart="reprepare";c.user=&e;
     c.status=[](void *u,RecompReviewStatus *s) {
         auto &v=*static_cast<Example *>(u);s->phase=v.paused?(v.prepared?"ready":"paused"):"running";
-        s->scene=v.prepared?"restored":"none";s->scripted_input=v.prepared&&v.paused;
+        s->scene=v.prepared?"restored":"none";s->scripted_input=v.scripted;
         s->paused=v.paused;s->frame=v.frame;
     };
     c.prepare_case=[](void *u,const char *,const char *,const char *,char *,size_t) {
-        auto &v=*static_cast<Example *>(u);v.prepared=true;v.paused=true;return true;
+        auto &v=*static_cast<Example *>(u);v.prepared=true;v.paused=true;v.scripted=true;return true;
     };
     c.pause=[](void *u,char *,size_t) {static_cast<Example *>(u)->paused=true;return true;};
-    c.resume=[](void *u,char *,size_t) {static_cast<Example *>(u)->paused=false;return true;};
+    c.resume=[](void *u,char *,size_t) {auto &v=*static_cast<Example *>(u);v.paused=false;v.scripted=false;return true;};
     c.capture_png=[](void *,const char *path,const char *,char *error,size_t size) {
         const unsigned char rgba[]={255,0,0,255}; // synthetic red pixel
         return recomp_review_write_png_rgba(path,1,1,rgba,4,error,size);
