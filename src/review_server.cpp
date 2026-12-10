@@ -283,3 +283,13 @@ extern "C" RecompReviewServer *recomp_review_create_from_env(const RecompReviewC
 }
 extern "C" void recomp_review_poll(RecompReviewServer *self) {if(self)diag_server_poll(self->transport);}
 extern "C" void recomp_review_destroy(RecompReviewServer *self) {delete self;}
+extern "C" int recomp_review_json_string(const char *json,const char *key,char *out,size_t size) {
+    if(!json||!key||!out||!size)return -1;
+    out[0]=0;
+    try {
+        std::string raw(json);auto args=Reader(raw).parse();if(args.kind!='{')return -1;
+        auto item=args.members.find(key);if(item==args.members.end())return 0;
+        auto value=item->second.string();if(value.size()>=size)return -1;
+        std::memcpy(out,value.c_str(),value.size()+1);return 1;
+    } catch(...) {return -1;}
+}

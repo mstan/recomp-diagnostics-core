@@ -43,6 +43,10 @@ RecompReviewServer *recomp_review_create_from_env(const RecompReviewConfig *,
    before owner launcher Play. Every callback executes on that same thread. */
 void recomp_review_poll(RecompReviewServer *);
 void recomp_review_destroy(RecompReviewServer *);
+/* Decode a string field from prepare args with the facade's same bounded JSON
+   parser. 1=decoded, 0=field absent, -1=invalid/wrong type/insufficient space.
+   This keeps thin C/Rust engine bindings from each implementing a JSON parser. */
+int recomp_review_json_string(const char *json, const char *key, char *output, size_t size);
 /* Optional shared capture encoder: caller supplies real owner-thread RGBA8
    pixels. No renderer/SDL dependency and no discovery of game input files. */
 bool recomp_review_write_png_rgba(const char *path, unsigned width, unsigned height,
