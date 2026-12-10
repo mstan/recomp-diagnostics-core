@@ -19,7 +19,10 @@ int main() {
         char state[4096];if(recomp_review_json_string(args,"state",state,sizeof state)<0) {
             std::snprintf(error,size,"invalid state argument");return false;
         }
-        auto &v=*static_cast<Example *>(u);v.prepared=true;v.paused=true;v.scripted=true;return true;
+        uint64_t frame=0;if(recomp_review_json_uint64(args,"frame",&frame)<0) {
+            std::snprintf(error,size,"invalid frame argument");return false;
+        }
+        auto &v=*static_cast<Example *>(u);v.frame=frame;v.prepared=true;v.paused=true;v.scripted=true;return true;
     };
     c.pause=[](void *u,char *,size_t) {static_cast<Example *>(u)->paused=true;return true;};
     c.resume=[](void *u,char *,size_t) {auto &v=*static_cast<Example *>(u);v.paused=false;v.scripted=false;return true;};
@@ -28,7 +31,10 @@ int main() {
         return recomp_review_write_png_rgba(path,1,1,rgba,4,error,size);
     };
     c.request_quit=[](void *u){static_cast<Example *>(u)->quit=true;};
-    char error[1024];auto *server=recomp_review_create_from_env(&c,error,sizeof error);
+    char error[1024];if(!recomp_review_prepare_from_env(&c,error,sizeof error)) {
+        std::fprintf(stderr,"%s\n",error);return 1;
+    }
+    auto *server=recomp_review_create_from_env(&c,error,sizeof error);
     if(!server) {if(error[0])std::fprintf(stderr,"%s\n",error);return error[0]?1:0;}
     while(!e.quit) {recomp_review_poll(server);if(!e.paused)++e.frame;
         std::this_thread::sleep_for(std::chrono::milliseconds(1));}

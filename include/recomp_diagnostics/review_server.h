@@ -47,6 +47,13 @@ void recomp_review_destroy(RecompReviewServer *);
    parser. 1=decoded, 0=field absent, -1=invalid/wrong type/insufficient space.
    This keeps thin C/Rust engine bindings from each implementing a JSON parser. */
 int recomp_review_json_string(const char *json, const char *key, char *output, size_t size);
+/* Same return convention for an unsigned JSON integer (no fraction/exponent). */
+int recomp_review_json_uint64(const char *json, const char *key, uint64_t *output);
+/* For at_launch engines: after normal launcher Play, decode the panel's
+   RECOMP_REVIEW_CASE envelope and invoke prepare_case once, before loading a
+   route/state. Uses the same Unicode environment reader and JSON parser.
+   No endpoint environment or case: success without a callback or socket. */
+bool recomp_review_prepare_from_env(const RecompReviewConfig *, char *error, size_t error_size);
 /* Optional shared capture encoder: caller supplies real owner-thread RGBA8
    pixels. No renderer/SDL dependency and no discovery of game input files. */
 bool recomp_review_write_png_rgba(const char *path, unsigned width, unsigned height,
