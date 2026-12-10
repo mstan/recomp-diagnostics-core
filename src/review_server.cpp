@@ -307,6 +307,17 @@ extern "C" int recomp_review_json_uint64(const char *json,const char *key,uint64
         *out=number;return 1;
     } catch(...) {return -1;}
 }
+extern "C" int recomp_review_environment(const char *name,char *out,size_t size) {
+    if(!out||!size)return -1;
+    out[0]=0;
+    try {
+        if(!name||std::strncmp(name,"RECOMP_REVIEW_",14))return -1;
+        auto value=environment(name);
+        if(value.size()>=size)return -1;
+        std::memcpy(out,value.c_str(),value.size()+1);
+        return value.empty()?0:1;
+    }catch(...){return -1;}
+}
 extern "C" bool recomp_review_prepare_from_env(const RecompReviewConfig *c,char *error,size_t size) {
     error_text(error,size,"");
     try {

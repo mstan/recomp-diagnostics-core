@@ -49,6 +49,9 @@ void recomp_review_destroy(RecompReviewServer *);
 int recomp_review_json_string(const char *json, const char *key, char *output, size_t size);
 /* Same return convention for an unsigned JSON integer (no fraction/exponent). */
 int recomp_review_json_uint64(const char *json, const char *key, uint64_t *output);
+/* Read a review environment value as UTF-8 (including Windows Unicode paths).
+   1=nonempty value, 0=absent/empty, -1=invalid/insufficient output. */
+int recomp_review_environment(const char *name, char *output, size_t size);
 /* For at_launch engines: after normal launcher Play, decode the panel's
    RECOMP_REVIEW_CASE envelope and invoke prepare_case once, before loading a
    route/state. Uses the same Unicode environment reader and JSON parser.
