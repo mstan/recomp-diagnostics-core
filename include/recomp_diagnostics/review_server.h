@@ -1,0 +1,48 @@
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+typedef struct RecompReviewServer RecompReviewServer;
+typedef struct RecompReviewStatus {
+    const char *phase; /* starting/preparing/ready/running/paused/exited */
+    const char *scene; /* none/pending/restored/cold_start/failed/route_done */
+    bool scripted_input, paused;
+    uint64_t frame;
+} RecompReviewStatus;
+typedef struct RecompReviewConfig {
+    const char *engine;
+    const char *build_json; /* JSON object of build identity strings */
+    const char *prepare; /* in_process / at_launch / none */
+    const char *restart; /* reprepare / relaunch / relaunch_owner_play */
+    const char *capture_views_json; /* optional JSON array, default ["presented"] */
+    void *user;
+    void (*status)(void *, RecompReviewStatus *);
+    /* Accept/enqueue preparation and return. Completion is reported by status.
+       args_json is borrowed only until this callback returns. */
+    bool (*prepare_case)(void *, const char *case_id, const char *mode,
+                         const char *args_json, char *error, size_t error_size);
+    bool (*pause)(void *, char *error, size_t error_size);
+    /* Must release ALL scripted button/touch/pointer overrides before success. */
+    bool (*resume)(void *, char *error, size_t error_size);
+    bool (*capture_png)(void *, const char *path, const char *view,
+                        char *error, size_t error_size);
+    /* Called only after quit reply has drained to this client's socket.
+       Set the engine's normal shutdown request; do not destroy this server here. */
+    void (*request_quit)(void *);
+} RecompReviewConfig;
+/* Developer builds ONLY. Absent RECOMP_REVIEW_ENDPOINT_FILE: returns NULL with
+   empty error, no socket/file/callback. Present: binds loopback port 0 and
+   atomically publishes pid/port/protocol/session. Config strings must outlive
+   the instance. No background threads and no autonomous changes on disconnect. */
+RecompReviewServer *recomp_review_create_from_env(const RecompReviewConfig *,
+                                                 char *error, size_t error_size);
+/* Poll on runtime owner thread, including while paused/preparing. Do not poll
+   before owner launcher Play. Every callback executes on that same thread. */
+void recomp_review_poll(RecompReviewServer *);
+void recomp_review_destroy(RecompReviewServer *);
+#ifdef __cplusplus
+}
+#endif
