@@ -15,7 +15,10 @@ int main() {
         s->scene=v.prepared?"restored":"none";s->scripted_input=v.scripted;
         s->paused=v.paused;s->frame=v.frame;
     };
-    c.prepare_case=[](void *u,const char *,const char *,const char *,char *,size_t) {
+    c.prepare_case=[](void *u,const char *,const char *,const char *args,char *error,size_t size) {
+        char state[4096];if(recomp_review_json_string(args,"state",state,sizeof state)<0) {
+            std::snprintf(error,size,"invalid state argument");return false;
+        }
         auto &v=*static_cast<Example *>(u);v.prepared=true;v.paused=true;v.scripted=true;return true;
     };
     c.pause=[](void *u,char *,size_t) {static_cast<Example *>(u)->paused=true;return true;};
