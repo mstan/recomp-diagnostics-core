@@ -21,12 +21,8 @@ int main() {
     c.pause=[](void *u,char *,size_t) {static_cast<Example *>(u)->paused=true;return true;};
     c.resume=[](void *u,char *,size_t) {static_cast<Example *>(u)->paused=false;return true;};
     c.capture_png=[](void *,const char *path,const char *,char *error,size_t size) {
-        // One synthetic red pixel, not captured game content.
-        const unsigned char png[]={137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,
-            8,2,0,0,0,144,119,83,222,0,0,0,12,73,68,65,84,8,215,99,248,207,192,0,0,3,1,1,0,24,
-            221,141,176,0,0,0,0,73,69,78,68,174,66,96,130};
-        std::ofstream out(path,std::ios::binary);out.write(reinterpret_cast<const char *>(png),sizeof png);
-        if(!out) {std::snprintf(error,size,"capture file unavailable");return false;}return true;
+        const unsigned char rgba[]={255,0,0,255}; // synthetic red pixel
+        return recomp_review_write_png_rgba(path,1,1,rgba,4,error,size);
     };
     c.request_quit=[](void *u){static_cast<Example *>(u)->quit=true;};
     char error[1024];auto *server=recomp_review_create_from_env(&c,error,sizeof error);

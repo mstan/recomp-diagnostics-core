@@ -43,6 +43,11 @@ RecompReviewServer *recomp_review_create_from_env(const RecompReviewConfig *,
    before owner launcher Play. Every callback executes on that same thread. */
 void recomp_review_poll(RecompReviewServer *);
 void recomp_review_destroy(RecompReviewServer *);
+/* Optional shared capture encoder: caller supplies real owner-thread RGBA8
+   pixels. No renderer/SDL dependency and no discovery of game input files. */
+bool recomp_review_write_png_rgba(const char *path, unsigned width, unsigned height,
+                                  const unsigned char *pixels, size_t pitch,
+                                  char *error, size_t error_size);
 #ifdef __cplusplus
 }
 #endif
