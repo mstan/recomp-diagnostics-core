@@ -23,6 +23,11 @@ Poll on the engine owner thread, including while paused and preparing. Callbacks
 must not destroy/reenter the server. `prepare_case` accepts/enqueues work and
 reports its real completion through status. `at_launch` preparation is managed
 by the engine using RECOMP_REVIEW_CASE, rather than an in-process prepare call.
+Call `recomp_review_prepare_from_env` after Play and before route/state setup to
+decode that envelope with the shared parser and invoke the same prepare callback.
+It creates no socket and is inert without a review endpoint environment. String
+and unsigned-integer argument helpers keep callback bindings free of private
+JSON parsers. An invalid launch envelope or refused callback is an explicit error.
 Advertise reprepare only when in-process prepare is available. Keep state/build
 guards and title-specific setup in the engine/title hooks.
 

@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <fstream>
 #include <cctype>
+#include <charconv>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -292,4 +293,35 @@ extern "C" int recomp_review_json_string(const char *json,const char *key,char *
         auto value=item->second.string();if(value.size()>=size)return -1;
         std::memcpy(out,value.c_str(),value.size()+1);return 1;
     } catch(...) {return -1;}
+}
+extern "C" int recomp_review_json_uint64(const char *json,const char *key,uint64_t *out) {
+    if(!json||!key||!out)return -1;
+    try {
+        std::string raw(json);auto args=Reader(raw).parse();if(args.kind!='{')return -1;
+        auto item=args.members.find(key);if(item==args.members.end())return 0;
+        const auto &value=item->second;
+        if(value.kind!='N'||value.text.find_first_not_of("0123456789")!=std::string::npos)return -1;
+        uint64_t number;auto end=value.text.data()+value.text.size();
+        auto result=std::from_chars(value.text.data(),end,number);
+        if(result.ec!=std::errc{}||result.ptr!=end)return -1;
+        *out=number;return 1;
+    } catch(...) {return -1;}
+}
+extern "C" bool recomp_review_prepare_from_env(const RecompReviewConfig *c,char *error,size_t size) {
+    error_text(error,size,"");
+    try {
+        if(environment("RECOMP_REVIEW_ENDPOINT_FILE").empty())return true;
+        auto raw=environment("RECOMP_REVIEW_CASE");if(raw.empty())return true;
+        if(!c||!c->prepare_case)throw std::runtime_error("launch preparation callback is missing");
+        auto request=Reader(raw).parse();auto name=request.get("case").string();
+        std::string mode;auto item=request.members.find("mode");
+        if(item!=request.members.end()&&item->second.kind!='n')mode=item->second.string();
+        const auto &args=request.get("args");if(args.kind!='{')throw std::runtime_error("launch args must be an object");
+        auto setup=raw.substr(args.begin,args.end-args.begin);
+        bool ok=c->prepare_case(c->user,name.c_str(),mode.c_str(),setup.c_str(),error,size);
+        if(error&&size)error[size-1]=0;
+        if(!ok&&(!error||!size||!error[0]))error_text(error,size,"engine refused launch preparation");
+        return ok;
+    } catch(const std::exception &e) {error_text(error,size,e.what());return false;}
+      catch(...) {error_text(error,size,"launch preparation failed");return false;}
 }
